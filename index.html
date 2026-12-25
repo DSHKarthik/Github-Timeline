@@ -1,0 +1,2285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GitHub Timeline — Editorial Repository History</title>
+
+  <!-- Google Fonts: Newsreader (Editorial Serif), Plus Jakarta Sans (UI), IBM Plex Mono (Metadata) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS Play CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['Newsreader', 'Georgia', 'Cambria', 'Times New Roman', 'serif'],
+            sans: ['Plus Jakarta Sans', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['IBM Plex Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            paper: '#FAF8F5',
+            stoneBorder: '#E7E5E0',
+            ink: '#1C1917',
+            mutedInk: '#57534E',
+            sage: '#3F6258',
+            slateBlue: '#3B5B6D',
+            charcoal: '#141311',
+            charcoalCard: '#1C1B18',
+            charcoalBorder: '#2E2C27',
+            parchment: '#F2EFE9',
+          },
+          boxShadow: {
+            editorial: '0 2px 12px -2px rgba(28, 25, 23, 0.05), 0 1px 3px rgba(28, 25, 23, 0.04)',
+            editorialHover: '0 10px 26px -6px rgba(28, 25, 23, 0.09), 0 3px 8px -2px rgba(28, 25, 23, 0.04)',
+            editorialDark: '0 2px 14px -2px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.25)',
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Prevent theme flash on initial paint (Light default; dark when toggled) -->
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem('github-timeline-theme') === 'dark') {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (_) {}
+    })();
+  </script>
+
+  <!-- GSAP 3 + ScrollTrigger & Lenis Smooth Scroll -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
+  <script src="https://unpkg.com/lenis@1.1.18/dist/lenis.min.js" defer></script>
+
+  <style>
+    :root {
+      color-scheme: light;
+    }
+
+    html.dark {
+      color-scheme: dark;
+    }
+
+    html {
+      scroll-behavior: auto;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background-color: #faf8f5;
+      color: #1c1917;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    html.dark body {
+      background-color: #141311;
+      color: #f2efe9;
+    }
+
+    /* Ultra-faint static paper-grain noise texture */
+    .noise-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      pointer-events: none;
+      opacity: 0.025;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+      background-repeat: repeat;
+    }
+
+    /* Frosted warm sticky header */
+    .frosted-bar {
+      background-color: rgba(250, 248, 245, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    html.dark .frosted-bar {
+      background-color: rgba(20, 19, 17, 0.85);
+    }
+
+    /* Subtle tactile card hover */
+    .repo-card-surface {
+      transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .repo-card-surface:hover {
+      transform: translateY(-2px);
+    }
+
+    .repo-card-surface .external-arrow {
+      transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), color 200ms ease;
+    }
+
+    .repo-card-surface:hover .external-arrow {
+      transform: translate(2px, -2px);
+    }
+
+    /* Warm skeleton pulse */
+    @keyframes warmPulse {
+      0%, 100% {
+        opacity: 0.55;
+      }
+      50% {
+        opacity: 0.9;
+      }
+    }
+
+    .warm-skeleton {
+      background-color: #ece8e1;
+      animation: warmPulse 1.8s ease-in-out infinite;
+    }
+
+    html.dark .warm-skeleton {
+      background-color: #272521;
+    }
+
+    /* Timeline spine positioning */
+    .timeline-spine-track {
+      position: absolute;
+      top: 0.75rem;
+      bottom: 1.5rem;
+      left: 20px;
+      width: 1.5px;
+      background-color: #e5e2dc;
+    }
+
+    html.dark .timeline-spine-track {
+      background-color: #2e2c27;
+    }
+
+    .timeline-spine-progress {
+      position: absolute;
+      top: 0.75rem;
+      bottom: 1.5rem;
+      left: 20px;
+      width: 1.5px;
+      background-color: #3f6258;
+      transform-origin: top center;
+      transform: scaleY(0);
+    }
+
+    html.dark .timeline-spine-progress {
+      background-color: #6fa090;
+    }
+
+    @media (min-width: 1024px) {
+      .timeline-spine-track,
+      .timeline-spine-progress {
+        left: 252px;
+      }
+    }
+
+    /* Oversized editorial serif year */
+    .year-display-serif {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: clamp(3.5rem, 8.5vw, 6.5rem);
+      line-height: 0.92;
+      letter-spacing: -0.03em;
+      font-weight: 300;
+    }
+
+    /* Language dot softened slightly for editorial harmony */
+    .lang-dot {
+      opacity: 0.88;
+    }
+
+    /* Print / PDF Styles */
+    @page {
+      size: A4 portrait;
+      margin: 14mm 14mm 16mm 14mm;
+    }
+
+    @media print {
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      html,
+      body {
+        background: #ffffff !important;
+        color: #1c1917 !important;
+        font-size: 11px !important;
+        line-height: 1.5 !important;
+      }
+
+      .no-print,
+      .noise-overlay,
+      #reading-progress-bar,
+      #floating-header,
+      #hero-section,
+      #year-index-nav {
+        display: none !important;
+      }
+
+      .print-only {
+        display: block !important;
+      }
+
+      .print-container {
+        max-width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+
+      .profile-card,
+      .chart-card,
+      .repo-card,
+      .repo-card-surface {
+        opacity: 1 !important;
+        transform: none !important;
+        visibility: visible !important;
+        box-shadow: none !important;
+        border-color: #d6d3cd !important;
+        background: #ffffff !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      .chart-bar-fill {
+        transform: scaleY(1) !important;
+        opacity: 1 !important;
+      }
+
+      .year-chapter-header {
+        opacity: 1 !important;
+        transform: none !important;
+        visibility: visible !important;
+        break-after: avoid;
+        page-break-after: avoid;
+      }
+
+      .year-display-serif {
+        font-size: 2.25rem !important;
+        color: #1c1917 !important;
+        opacity: 0.85 !important;
+      }
+
+      .timeline-spine-track {
+        background-color: #d6d3cd !important;
+      }
+
+      .timeline-spine-progress {
+        transform: scaleY(1) !important;
+        background-color: #3f6258 !important;
+      }
+
+      .chart-bars-row {
+        min-width: 0 !important;
+        width: 100% !important;
+      }
+
+      .chart-bar-btn {
+        min-width: 0 !important;
+      }
+
+      a {
+        text-decoration: none !important;
+        color: #1c1917 !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-paper text-ink dark:bg-charcoal dark:text-parchment selection:bg-sage/15 selection:text-sage dark:selection:bg-[#6FA090]/25 dark:selection:text-[#9AC4B6] transition-colors duration-200">
+  <!-- Tactile Paper-Grain Overlay -->
+  <div class="noise-overlay" aria-hidden="true"></div>
+
+  <!-- Top Reading Progress Hairline -->
+  <div
+    id="reading-progress-bar"
+    class="no-print fixed top-0 left-0 right-0 z-50 h-[2px] origin-left scale-x-0 bg-sage dark:bg-[#6FA090] pointer-events-none"
+    aria-hidden="true"
+  ></div>
+
+  <!-- Discreet Floating Sticky Header (Revealed past Profile Spotlight) -->
+  <nav
+    id="floating-header"
+    aria-label="Timeline navigation and controls"
+    class="no-print frosted-bar fixed top-[2px] left-0 right-0 z-40 border-b border-stoneBorder dark:border-charcoalBorder opacity-0 pointer-events-none -translate-y-2 transition-none"
+  >
+    <div class="mx-auto max-w-6xl px-4 sm:px-8 h-14 flex items-center justify-between gap-3">
+      <!-- Left: Compact Avatar, Handle & Active Year -->
+      <div class="flex items-center gap-3 min-w-0">
+        <img
+          id="sticky-avatar"
+          src=""
+          alt=""
+          class="h-7 w-7 rounded-full border border-stoneBorder dark:border-charcoalBorder object-cover shrink-0 bg-[#EFECE6] dark:bg-charcoalCard"
+        />
+        <span id="sticky-username" class="font-mono text-xs font-medium text-ink dark:text-parchment truncate"></span>
+        <span class="hidden sm:inline-block h-3.5 w-px bg-stoneBorder dark:bg-charcoalBorder" aria-hidden="true"></span>
+        <span
+          id="sticky-active-year"
+          class="hidden sm:inline-block font-serif text-base italic text-sage dark:text-[#7FB2A2] transition-opacity duration-200"
+        ></span>
+      </div>
+
+      <!-- Right: Quiet Controls -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <!-- Sort Toggle -->
+        <button
+          id="sticky-sort-btn"
+          type="button"
+          class="inline-flex items-center gap-1 rounded-full border border-stoneBorder bg-white/80 px-2.5 py-1 text-[11px] font-medium text-ink transition hover:border-sage/50 dark:border-charcoalBorder dark:bg-charcoalCard dark:text-parchment"
+          title="Toggle chronological sort order"
+        >
+          <svg class="h-3 w-3 text-mutedInk dark:text-[#A8A29E]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+          </svg>
+          <span id="sticky-sort-label">Newest</span>
+        </button>
+
+        <!-- Hide Forks Toggle -->
+        <button
+          id="sticky-forks-btn"
+          type="button"
+          aria-pressed="false"
+          class="inline-flex items-center gap-1 rounded-full border border-stoneBorder bg-white/80 px-2.5 py-1 text-[11px] font-medium text-mutedInk transition hover:text-ink dark:border-charcoalBorder dark:bg-charcoalCard dark:text-[#A8A29E] dark:hover:text-parchment"
+        >
+          <span id="sticky-forks-label">Hide Forks</span>
+        </button>
+
+        <!-- Search Another -->
+        <button
+          id="sticky-search-btn"
+          type="button"
+          class="hidden md:inline-flex items-center gap-1 rounded-full border border-stoneBorder bg-white/80 px-2.5 py-1 text-[11px] font-medium text-mutedInk transition hover:text-ink dark:border-charcoalBorder dark:bg-charcoalCard dark:text-[#A8A29E] dark:hover:text-parchment"
+        >
+          <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <span>Search Another</span>
+        </button>
+
+        <!-- Theme Toggle -->
+        <button
+          type="button"
+          data-theme-toggle
+          aria-label="Toggle dark mode"
+          class="inline-flex h-7 w-7 items-center justify-center rounded-full border border-stoneBorder bg-white/80 text-mutedInk transition hover:text-ink dark:border-charcoalBorder dark:bg-charcoalCard dark:text-[#A8A29E] dark:hover:text-parchment"
+        >
+          <svg class="h-3.5 w-3.5 dark:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+          <svg class="hidden h-3.5 w-3.5 dark:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+        </button>
+
+        <!-- Print / PDF -->
+        <button
+          id="sticky-print-btn"
+          type="button"
+          class="inline-flex items-center gap-1 rounded-full bg-ink px-2.5 py-1 text-[11px] font-medium text-paper transition hover:bg-sage dark:bg-parchment dark:text-charcoal dark:hover:bg-[#7FB2A2]"
+        >
+          <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+          </svg>
+          <span class="hidden sm:inline">Print / PDF</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Stage 1: Calm Editorial Hero -->
+  <header id="hero-section" class="no-print relative min-h-[85vh] flex flex-col justify-between px-4 sm:px-8 pt-6 pb-14">
+    <!-- Top Utility Bar -->
+    <div class="mx-auto w-full max-w-6xl flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <span class="inline-flex h-7 w-7 items-center justify-center rounded-full border border-stoneBorder bg-white text-ink shadow-sm dark:border-charcoalBorder dark:bg-charcoalCard dark:text-parchment">
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path
+              fill-rule="evenodd"
+              clip-rule="evenodd"
+              d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"
+            />
+          </svg>
+        </span>
+        <span class="font-mono text-xs uppercase tracking-[0.14em] text-mutedInk dark:text-[#A8A29E]">
+          GitHub Timeline
+        </span>
+      </div>
+
+      <button
+        type="button"
+        data-theme-toggle
+        aria-label="Toggle dark mode"
+        class="inline-flex items-center gap-2 rounded-full border border-stoneBorder bg-white px-3 py-1.5 text-xs font-medium text-mutedInk shadow-sm transition hover:text-ink dark:border-charcoalBorder dark:bg-charcoalCard dark:text-[#A8A29E] dark:hover:text-parchment"
+      >
+        <svg class="h-3.5 w-3.5 dark:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+        </svg>
+        <svg class="hidden h-3.5 w-3.5 dark:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+        </svg>
+        <span class="dark:hidden">Dark Mode</span>
+        <span class="hidden dark:inline">Light Mode</span>
+      </button>
+    </div>
+
+    <!-- Centered Editorial Hero Content -->
+    <div class="mx-auto my-auto w-full max-w-2xl py-12 text-center">
+      <p class="hero-stagger font-mono text-xs uppercase tracking-[0.18em] text-sage dark:text-[#7FB2A2]">
+        Developer Portfolio Monograph
+      </p>
+      <h1 class="hero-stagger mt-4 font-serif text-4xl sm:text-6xl font-light tracking-tight text-ink dark:text-parchment leading-[1.08]">
+        Every repository tells<br class="hidden sm:inline" /> a chapter of craft.
+      </h1>
+      <p class="hero-stagger mx-auto mt-5 max-w-lg text-sm sm:text-base text-mutedInk dark:text-[#A8A29E] leading-relaxed">
+        Enter a GitHub username to compose an unhurried, chronological chronicle of their public repositories—ready for review or print.
+      </p>
+
+      <!-- Pill-Shaped Search Form -->
+      <form id="search-form" class="hero-stagger mx-auto mt-9 max-w-lg" novalidate>
+        <div
+          class="flex items-center rounded-full border border-stoneBorder bg-white p-1.5 shadow-editorial transition focus-within:border-sage focus-within:ring-2 focus-within:ring-sage/15 dark:border-charcoalBorder dark:bg-charcoalCard dark:shadow-editorialDark dark:focus-within:border-[#6FA090] dark:focus-within:ring-[#6FA090]/20"
+        >
+          <span
+            class="pl-4 pr-1.5 font-mono text-sm text-mutedInk/70 dark:text-[#A8A29E]/70 select-none"
+            aria-hidden="true"
+          >@</span>
+          <input
+            id="username-input"
+            type="text"
+            name="username"
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            maxlength="64"
+            placeholder="github-username"
+            aria-label="GitHub username"
+            class="min-w-0 flex-1 bg-transparent py-2 pr-2 text-sm text-ink placeholder:text-mutedInk/50 focus:outline-none dark:text-parchment dark:placeholder:text-[#A8A29E]/50"
+          />
+          <button
+            id="clear-input-btn"
+            type="button"
+            aria-label="Clear username"
+            class="hidden mr-1.5 flex h-6 w-6 items-center justify-center rounded-full text-mutedInk/70 hover:bg-[#F2EFE9] hover:text-ink dark:text-[#A8A29E] dark:hover:bg-[#2A2823] dark:hover:text-parchment"
+          >
+            <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path
+                fill-rule="evenodd"
+                d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
+                clip-rule="evenodd"
+              />
+            </svg>
+          </button>
+          <button
+            id="generate-btn"
+            type="submit"
+            class="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-ink px-5 py-2.5 text-xs font-medium tracking-wide text-paper transition hover:bg-sage focus:outline-none focus:ring-2 focus:ring-sage focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-parchment dark:text-charcoal dark:hover:bg-[#7FB2A2] dark:focus:ring-[#7FB2A2] dark:focus:ring-offset-charcoalCard"
+          >
+            <span id="generate-btn-text">Generate</span>
+            <svg
+              id="generate-spinner"
+              class="hidden h-3.5 w-3.5 animate-spin"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+            >
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" />
+              <path
+                class="opacity-75"
+                fill="currentColor"
+                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+              />
+            </svg>
+          </button>
+        </div>
+      </form>
+
+      <!-- Inline Alert / Error Banner -->
+      <div
+        id="alert-banner"
+        class="hidden mx-auto mt-7 max-w-lg rounded-2xl border p-4 text-left shadow-editorial"
+        role="alert"
+        aria-live="polite"
+      >
+        <div class="flex items-start gap-3">
+          <div id="alert-icon" class="mt-0.5 shrink-0"></div>
+          <div class="flex-1 min-w-0">
+            <h2 id="alert-title" class="text-sm font-semibold"></h2>
+            <p id="alert-message" class="mt-1 text-xs sm:text-sm leading-relaxed"></p>
+          </div>
+          <button
+            id="alert-dismiss"
+            type="button"
+            aria-label="Dismiss notification"
+            class="shrink-0 rounded-full p-1 opacity-70 transition hover:opacity-100"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path
+                fill-rule="evenodd"
+                d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
+                clip-rule="evenodd"
+              />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Subtle Bottom Scroll Cue (visible when results are loaded) -->
+    <div id="hero-scroll-cue" class="hidden mx-auto text-center">
+      <button
+        id="scroll-to-profile-btn"
+        type="button"
+        class="inline-flex flex-col items-center gap-1.5 text-xs font-mono text-mutedInk transition hover:text-ink dark:text-[#A8A29E] dark:hover:text-parchment"
+      >
+        <span>Scroll to read</span>
+        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="print-container mx-auto w-full max-w-6xl flex-1 px-4 sm:px-8 pb-24">
+    <!-- Calm Loading State -->
+    <section id="loading-state" class="hidden py-10 space-y-10" aria-busy="true" aria-live="polite">
+      <div class="mx-auto max-w-xl text-center">
+        <p id="loading-status-text" class="font-mono text-xs tracking-wide text-sage dark:text-[#7FB2A2]">
+          Gathering profile and public repositories...
+        </p>
+      </div>
+
+      <!-- Profile Skeleton -->
+      <div class="rounded-2xl border border-stoneBorder bg-white p-6 sm:p-8 shadow-editorial dark:border-charcoalBorder dark:bg-charcoalCard">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-6">
+          <div class="warm-skeleton h-20 w-20 rounded-2xl shrink-0"></div>
+          <div class="flex-1 space-y-3">
+            <div class="warm-skeleton h-7 w-52 rounded-md"></div>
+            <div class="warm-skeleton h-4 w-full max-w-md rounded-md"></div>
+            <div class="flex gap-4">
+              <div class="warm-skeleton h-3.5 w-24 rounded-md"></div>
+              <div class="warm-skeleton h-3.5 w-28 rounded-md"></div>
+            </div>
+          </div>
+        </div>
+        <div class="mt-7 grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-stoneBorder/70 pt-6 dark:border-charcoalBorder">
+          <div class="warm-skeleton h-14 rounded-xl"></div>
+          <div class="warm-skeleton h-14 rounded-xl"></div>
+          <div class="warm-skeleton h-14 rounded-xl"></div>
+          <div class="warm-skeleton h-14 rounded-xl"></div>
+        </div>
+      </div>
+
+      <!-- Understated Skeleton Spine + 4 Placeholder Cards -->
+      <div class="relative pl-12 lg:pl-72 space-y-5">
+        <div class="timeline-spine-track"></div>
+        <div class="warm-skeleton h-24 rounded-2xl border border-stoneBorder/60 dark:border-charcoalBorder"></div>
+        <div class="warm-skeleton h-24 rounded-2xl border border-stoneBorder/60 dark:border-charcoalBorder"></div>
+        <div class="warm-skeleton h-24 rounded-2xl border border-stoneBorder/60 dark:border-charcoalBorder"></div>
+        <div class="warm-skeleton h-24 rounded-2xl border border-stoneBorder/60 dark:border-charcoalBorder"></div>
+      </div>
+    </section>
+
+    <!-- Results Container -->
+    <div id="results-container" class="hidden space-y-12 pt-4">
+      <!-- Print-Only Document Header -->
+      <div class="print-only hidden border-b border-stoneBorder pb-3 mb-6">
+        <div class="flex items-baseline justify-between">
+          <div>
+            <p class="font-mono text-[10px] uppercase tracking-[0.16em] text-mutedInk">GitHub Timeline Monograph</p>
+            <p id="print-subtitle" class="font-mono text-[11px] text-mutedInk mt-0.5"></p>
+          </div>
+          <p id="print-generated-date" class="font-mono text-[10px] text-mutedInk"></p>
+        </div>
+      </div>
+
+      <!-- Stage 3A: Editorial Profile Spotlight -->
+      <section
+        id="profile-spotlight"
+        class="profile-card rounded-2xl border border-stoneBorder bg-white p-6 sm:p-9 shadow-editorial dark:border-charcoalBorder dark:bg-charcoalCard dark:shadow-editorialDark"
+        aria-label="Developer Profile Spotlight"
+      ></section>
+
+      <!-- Zero Public Repositories State -->
+      <section
+        id="zero-repos-banner"
+        class="hidden rounded-2xl border border-stoneBorder bg-white p-10 text-center shadow-editorial dark:border-charcoalBorder dark:bg-charcoalCard"
+      >
+        <p class="font-serif text-2xl font-light text-ink dark:text-parchment">No public repositories yet</p>
+        <p id="zero-repos-message" class="mt-2 text-sm text-mutedInk dark:text-[#A8A29E]"></p>
+      </section>
+
+      <!-- Analytics + Timeline Content -->
+      <div id="repos-content-wrapper" class="space-y-12">
+        <!-- Stage 3B: Organic Yearly Repository Chart -->
+        <section
+          id="yearly-chart-card"
+          class="chart-card rounded-2xl border border-stoneBorder bg-white p-6 sm:p-8 shadow-editorial dark:border-charcoalBorder dark:bg-charcoalCard dark:shadow-editorialDark"
+          aria-label="Repositories Created by Year"
+        >
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p class="font-mono text-[11px] uppercase tracking-[0.14em] text-sage dark:text-[#7FB2A2]">
+                Annual Cadence
+              </p>
+              <h2 class="mt-1 font-serif text-2xl sm:text-3xl font-light tracking-tight text-ink dark:text-parchment">
+                Repositories by Creation Year
+              </h2>
+              <p id="chart-subtitle" class="mt-1 text-xs text-mutedInk dark:text-[#A8A29E]"></p>
+            </div>
+            <button
+              id="all-years-btn"
+              type="button"
+              class="no-print inline-flex items-center self-start sm:self-auto gap-1.5 rounded-full border border-stoneBorder bg-[#FAF8F5] px-3.5 py-1.5 text-xs font-medium text-mutedInk transition hover:border-sage/50 hover:text-ink disabled:cursor-default disabled:opacity-45 dark:border-charcoalBorder dark:bg-charcoal dark:text-[#A8A29E] dark:hover:text-parchment"
+            >
+              All Years
+            </button>
+          </div>
+
+          <div id="yearly-chart-container" class="mt-7 overflow-x-auto pb-1"></div>
+        </section>
+
+        <!-- Inline Filter & Sort Bar (for initial top-of-timeline orientation) -->
+        <section
+          class="no-print flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-stoneBorder bg-white px-5 py-3.5 shadow-editorial dark:border-charcoalBorder dark:bg-charcoalCard dark:shadow-editorialDark"
+          aria-label="Timeline filters and sorting"
+        >
+          <div class="flex flex-wrap items-center gap-2.5 text-xs">
+            <span id="visible-count-label" class="font-mono text-ink dark:text-parchment"></span>
+            <span
+              id="active-year-pill"
+              class="hidden inline-flex items-center gap-1.5 rounded-full border border-sage/30 bg-sage/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-sage dark:border-[#6FA090]/40 dark:bg-[#6FA090]/15 dark:text-[#8CC2B0]"
+            >
+              <span id="active-year-pill-text"></span>
+              <button
+                id="clear-year-pill-btn"
+                type="button"
+                aria-label="Reset year filter"
+                class="rounded-full p-0.5 hover:bg-sage/15"
+              >
+                <svg class="h-3 w-3" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                  <path
+                    fill-rule="evenodd"
+                    d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
+                    clip-rule="evenodd"
+                  />
+                </svg>
+              </button>
+            </span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-4">
+            <!-- Hide Forks Switch -->
+            <label class="inline-flex cursor-pointer items-center gap-2 select-none text-xs text-mutedInk dark:text-[#A8A29E]">
+              <input id="hide-forks-checkbox" type="checkbox" class="peer sr-only" />
+              <span
+                class="relative h-5 w-9 rounded-full bg-[#E5E2DC] transition-colors peer-checked:bg-sage dark:bg-[#2E2C27] dark:peer-checked:bg-[#6FA090] after:absolute after:top-0.5 after:left-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-4"
+              ></span>
+              <span>Hide Forks <span id="fork-count-hint" class="font-mono text-[11px] opacity-75"></span></span>
+            </label>
+
+            <span class="hidden sm:inline-block h-4 w-px bg-stoneBorder dark:bg-charcoalBorder" aria-hidden="true"></span>
+
+            <!-- Sort Segmented Control -->
+            <div
+              class="inline-flex rounded-full border border-stoneBorder bg-[#FAF8F5] p-0.5 dark:border-charcoalBorder dark:bg-charcoal"
+              role="group"
+              aria-label="Sort repositories"
+            >
+              <button
+                id="sort-newest-btn"
+                type="button"
+                class="rounded-full px-3 py-1 text-xs font-medium transition focus:outline-none"
+              >
+                Newest
+              </button>
+              <button
+                id="sort-oldest-btn"
+                type="button"
+                class="rounded-full px-3 py-1 text-xs font-medium transition focus:outline-none"
+              >
+                Oldest
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Filtered Empty State -->
+        <section
+          id="filtered-empty-state"
+          class="hidden rounded-2xl border border-dashed border-stoneBorder bg-white/70 p-12 text-center dark:border-charcoalBorder dark:bg-charcoalCard/60"
+        >
+          <p class="font-serif text-xl font-light text-ink dark:text-parchment">No repositories match these filters</p>
+          <p class="mt-1.5 text-xs text-mutedInk dark:text-[#A8A29E]">
+            Try showing forked repositories or clearing the selected year.
+          </p>
+          <button
+            id="reset-filters-btn"
+            type="button"
+            class="no-print mt-5 inline-flex items-center rounded-full border border-stoneBorder bg-white px-4 py-1.5 text-xs font-medium text-ink shadow-sm transition hover:border-sage/50 dark:border-charcoalBorder dark:bg-charcoalCard dark:text-parchment"
+          >
+            Reset Filters
+          </button>
+        </section>
+
+        <!-- Stage 4: Motion-Scrolling Timeline + Right-Side Year Index -->
+        <div class="relative flex items-start gap-8">
+          <div id="timeline-rail-wrap" class="relative flex-1 min-w-0">
+            <!-- Two-Layer Ink-Thread Spine -->
+            <div class="timeline-spine-track" aria-hidden="true"></div>
+            <div id="timeline-spine-progress" class="timeline-spine-progress" aria-hidden="true"></div>
+
+            <!-- Year Chapters Container -->
+            <div id="timeline-chapters" class="space-y-16"></div>
+          </div>
+
+          <!-- Minimal Right-Side Year Index (Desktop >= 1280px / xl) -->
+          <aside
+            id="year-index-nav"
+            aria-label="Year chapters index"
+            class="no-print hidden xl:block w-24 shrink-0 sticky top-24 self-start pt-2"
+          >
+            <p class="font-mono text-[10px] uppercase tracking-[0.16em] text-mutedInk/70 dark:text-[#A8A29E]/70 mb-3">
+              Chapters
+            </p>
+            <ul id="year-index-list" class="space-y-1.5 border-l border-stoneBorder dark:border-charcoalBorder pl-3"></ul>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Quiet Editorial Footer -->
+  <footer class="no-print border-t border-stoneBorder/80 bg-[#FAF8F5] py-6 dark:border-charcoalBorder dark:bg-charcoal">
+    <div class="mx-auto max-w-6xl px-4 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-mutedInk dark:text-[#A8A29E]">
+      <span class="font-mono text-[11px]">GitHub Timeline · Public REST API</span>
+      <span>Press <strong class="font-medium text-ink dark:text-parchment">Print / PDF</strong> for a clean paper edition.</span>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // GitHub primary language palette (authentic & slightly harmonized)
+      const LANGUAGE_COLORS = {
+        JavaScript: '#e0c74c',
+        TypeScript: '#3178c6',
+        Python: '#3572A5',
+        Java: '#b07219',
+        Go: '#009ec6',
+        Rust: '#cf8e6d',
+        C: '#555555',
+        'C++': '#d94873',
+        'C#': '#1d8308',
+        Ruby: '#701516',
+        PHP: '#4F5D95',
+        Swift: '#e04f38',
+        Kotlin: '#9a72eb',
+        Dart: '#00a89f',
+        HTML: '#d64b27',
+        CSS: '#563d7c',
+        SCSS: '#b84c82',
+        Shell: '#74c443',
+        PowerShell: '#254a7c',
+        Vue: '#41b883',
+        Svelte: '#eb440b',
+        'Jupyter Notebook': '#cc5a12',
+        R: '#198CE7',
+        Scala: '#b82e3f',
+        Elixir: '#6e4a7e',
+        Haskell: '#5e5086',
+        Lua: '#2c3d8f',
+        Perl: '#0298c3',
+        Clojure: '#c7524f',
+        'Objective-C': '#438eff',
+        SQL: '#cf820a',
+        Dockerfile: '#384d54',
+        Makefile: '#427819',
+        Nix: '#7373eb',
+        Zig: '#db8653',
+        Astro: '#eb5505',
+        CoffeeScript: '#244776',
+        Erlang: '#a8378b',
+        'F#': '#9f3fd9',
+        Julia: '#9866b0',
+        OCaml: '#d9730d',
+        Solidity: '#996043',
+        TeX: '#3D6117',
+        Vim: '#199f4b',
+        'Vim Script': '#199f4b',
+        Markdown: '#2352a6',
+        HCL: '#7c4aad',
+        Assembly: '#6E4C13',
+        Nim: '#deb018',
+        Elm: '#58a8bf',
+      };
+
+      const DEFAULT_LANGUAGE_COLOR = '#8C857B';
+      const MAX_REPO_PAGES = 5; // Up to 500 public repos
+
+      const state = {
+        username: '',
+        profile: null,
+        repos: [],
+        sortOrder: 'newest', // 'newest' | 'oldest'
+        hideForks: false,
+        selectedYear: null, // number | null
+        activeChapterYear: null,
+        isLoading: false,
+      };
+
+      const els = {
+        readingProgressBar: document.getElementById('reading-progress-bar'),
+        floatingHeader: document.getElementById('floating-header'),
+        stickyAvatar: document.getElementById('sticky-avatar'),
+        stickyUsername: document.getElementById('sticky-username'),
+        stickyActiveYear: document.getElementById('sticky-active-year'),
+        stickySortBtn: document.getElementById('sticky-sort-btn'),
+        stickySortLabel: document.getElementById('sticky-sort-label'),
+        stickyForksBtn: document.getElementById('sticky-forks-btn'),
+        stickyForksLabel: document.getElementById('sticky-forks-label'),
+        stickySearchBtn: document.getElementById('sticky-search-btn'),
+        stickyPrintBtn: document.getElementById('sticky-print-btn'),
+
+        heroSection: document.getElementById('hero-section'),
+        searchForm: document.getElementById('search-form'),
+        usernameInput: document.getElementById('username-input'),
+        clearInputBtn: document.getElementById('clear-input-btn'),
+        generateBtn: document.getElementById('generate-btn'),
+        generateBtnText: document.getElementById('generate-btn-text'),
+        generateSpinner: document.getElementById('generate-spinner'),
+        heroScrollCue: document.getElementById('hero-scroll-cue'),
+        scrollToProfileBtn: document.getElementById('scroll-to-profile-btn'),
+
+        alertBanner: document.getElementById('alert-banner'),
+        alertIcon: document.getElementById('alert-icon'),
+        alertTitle: document.getElementById('alert-title'),
+        alertMessage: document.getElementById('alert-message'),
+        alertDismiss: document.getElementById('alert-dismiss'),
+
+        loadingState: document.getElementById('loading-state'),
+        loadingStatusText: document.getElementById('loading-status-text'),
+        resultsContainer: document.getElementById('results-container'),
+
+        printSubtitle: document.getElementById('print-subtitle'),
+        printGeneratedDate: document.getElementById('print-generated-date'),
+        profileSpotlight: document.getElementById('profile-spotlight'),
+        zeroReposBanner: document.getElementById('zero-repos-banner'),
+        zeroReposMessage: document.getElementById('zero-repos-message'),
+        reposContentWrapper: document.getElementById('repos-content-wrapper'),
+
+        yearlyChartCard: document.getElementById('yearly-chart-card'),
+        chartSubtitle: document.getElementById('chart-subtitle'),
+        allYearsBtn: document.getElementById('all-years-btn'),
+        yearlyChartContainer: document.getElementById('yearly-chart-container'),
+
+        visibleCountLabel: document.getElementById('visible-count-label'),
+        activeYearPill: document.getElementById('active-year-pill'),
+        activeYearPillText: document.getElementById('active-year-pill-text'),
+        clearYearPillBtn: document.getElementById('clear-year-pill-btn'),
+        hideForksCheckbox: document.getElementById('hide-forks-checkbox'),
+        forkCountHint: document.getElementById('fork-count-hint'),
+        sortNewestBtn: document.getElementById('sort-newest-btn'),
+        sortOldestBtn: document.getElementById('sort-oldest-btn'),
+
+        filteredEmptyState: document.getElementById('filtered-empty-state'),
+        resetFiltersBtn: document.getElementById('reset-filters-btn'),
+
+        timelineRailWrap: document.getElementById('timeline-rail-wrap'),
+        timelineSpineProgress: document.getElementById('timeline-spine-progress'),
+        timelineChapters: document.getElementById('timeline-chapters'),
+        yearIndexNav: document.getElementById('year-index-nav'),
+        yearIndexList: document.getElementById('year-index-list'),
+
+        themeToggleBtns: document.querySelectorAll('[data-theme-toggle]'),
+      };
+
+      // ---------------------------
+      // Motion Engine (Lenis + GSAP)
+      // ---------------------------
+
+      let lenis = null;
+      let gsapMatchMedia = null;
+      const reducedMotionQuery = window.matchMedia
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : { matches: false };
+
+      function isReducedMotion() {
+        return Boolean(reducedMotionQuery.matches);
+      }
+
+      function initSmoothScroll() {
+        if (typeof gsap === 'undefined' || typeof ScrollTrigger === 'undefined') return;
+        gsap.registerPlugin(ScrollTrigger);
+
+        if (isReducedMotion()) {
+          destroyLenis();
+          return;
+        }
+
+        if (!lenis && typeof Lenis !== 'undefined') {
+          lenis = new Lenis({
+            lerp: 0.1,
+            duration: 1.0,
+            smoothWheel: true,
+          });
+          lenis.on('scroll', ScrollTrigger.update);
+          gsap.ticker.add(onGsapTick);
+          gsap.ticker.lagSmoothing(0);
+        }
+      }
+
+      function onGsapTick(time) {
+        if (lenis) {
+          lenis.raf(time * 1000);
+        }
+      }
+
+      function destroyLenis() {
+        if (typeof gsap !== 'undefined') {
+          gsap.ticker.remove(onGsapTick);
+        }
+        if (lenis) {
+          lenis.destroy();
+          lenis = null;
+        }
+      }
+
+      function smoothScrollToTarget(target, offsetPx) {
+        const offset = offsetPx || 0;
+        if (lenis && !isReducedMotion()) {
+          lenis.scrollTo(target, {
+            offset,
+            duration: 1.05,
+            easing: (t) => 1 - Math.pow(1 - t, 3),
+          });
+          return;
+        }
+        if (typeof target === 'number') {
+          window.scrollTo({ top: target, behavior: isReducedMotion() ? 'auto' : 'smooth' });
+        } else {
+          const el = typeof target === 'string' ? document.querySelector(target) : target;
+          if (el) {
+            const top = el.getBoundingClientRect().top + window.scrollY + offset;
+            window.scrollTo({ top, behavior: isReducedMotion() ? 'auto' : 'smooth' });
+          }
+        }
+      }
+
+      function cleanupAnimations() {
+        if (gsapMatchMedia) {
+          gsapMatchMedia.revert();
+          gsapMatchMedia = null;
+        }
+        if (typeof ScrollTrigger !== 'undefined') {
+          ScrollTrigger.getAll().forEach((st) => st.kill());
+        }
+      }
+
+      function playHeroEntrance() {
+        if (typeof gsap === 'undefined' || isReducedMotion()) return;
+        const heroEls = els.heroSection.querySelectorAll('.hero-stagger');
+        gsap.fromTo(
+          heroEls,
+          { opacity: 0, y: 16 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.75,
+            stagger: 0.08,
+            ease: 'power2.out',
+            clearProps: 'transform,opacity',
+          }
+        );
+      }
+
+      // ---------------------------
+      // Validation & Formatting
+      // ---------------------------
+
+      const GITHUB_USERNAME_REGEX = /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i;
+
+      function validateGitHubUsername(raw) {
+        const value = raw.trim();
+        if (!value) {
+          return {
+            valid: false,
+            title: 'Username Required',
+            message: 'Please enter a GitHub username to compose a timeline.',
+          };
+        }
+        if (value.length > 39) {
+          return {
+            valid: false,
+            title: 'Invalid Username Format',
+            message: `GitHub usernames cannot exceed 39 characters (entered ${value.length}).`,
+          };
+        }
+        if (!GITHUB_USERNAME_REGEX.test(value)) {
+          return {
+            valid: false,
+            title: 'Invalid Username Format',
+            message:
+              'Usernames may only contain alphanumeric characters or single hyphens, and cannot begin or end with a hyphen.',
+          };
+        }
+        return { valid: true, username: value };
+      }
+
+      function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function safeExternalUrl(rawUrl) {
+        if (!rawUrl || typeof rawUrl !== 'string') return '';
+        const trimmed = rawUrl.trim();
+        if (/^https?:\/\//i.test(trimmed)) return trimmed;
+        if (/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(\/.*)?$/.test(trimmed)) {
+          return `https://${trimmed}`;
+        }
+        return '';
+      }
+
+      function formatDate(isoString, options) {
+        if (!isoString) return 'Unknown date';
+        const d = new Date(isoString);
+        if (Number.isNaN(d.getTime())) return 'Unknown date';
+        return d.toLocaleDateString(
+          'en-US',
+          options || { month: 'short', day: '2-digit', year: 'numeric' }
+        );
+      }
+
+      function formatNumber(n) {
+        return Number(n || 0).toLocaleString('en-US');
+      }
+
+      function getLanguageColor(language) {
+        if (!language) return DEFAULT_LANGUAGE_COLOR;
+        return LANGUAGE_COLORS[language] || DEFAULT_LANGUAGE_COLOR;
+      }
+
+      function formatResetTime(unixSeconds) {
+        if (!unixSeconds) return 'shortly';
+        const resetMs = Number(unixSeconds) * 1000;
+        if (Number.isNaN(resetMs)) return 'shortly';
+        const resetDate = new Date(resetMs);
+        const diffMin = Math.max(1, Math.ceil((resetMs - Date.now()) / 60000));
+        const timeStr = resetDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        return `${timeStr} (about ${diffMin} minute${diffMin === 1 ? '' : 's'})`;
+      }
+
+      // ---------------------------
+      // Alert Banner
+      // ---------------------------
+
+      const ALERT_STYLES = {
+        error: {
+          box: 'border-[#E5C6C3] bg-[#FDF6F5] text-[#6B2620] dark:border-[#5C2B27] dark:bg-[#241615] dark:text-[#F0C7C2]',
+          icon: `<svg class="h-4 w-4 text-[#A9443B] dark:text-[#E07F77]" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/></svg>`,
+        },
+        warning: {
+          box: 'border-[#E8D7BA] bg-[#FDF9F2] text-[#63441A] dark:border-[#574527] dark:bg-[#231D14] dark:text-[#EAD4AE]',
+          icon: `<svg class="h-4 w-4 text-[#9E6B24] dark:text-[#DDA85B]" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>`,
+        },
+        info: {
+          box: 'border-stoneBorder bg-white text-ink dark:border-charcoalBorder dark:bg-charcoalCard dark:text-parchment',
+          icon: `<svg class="h-4 w-4 text-sage dark:text-[#7FB2A2]" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>`,
+        },
+      };
+
+      function showAlert(type, title, message) {
+        const style = ALERT_STYLES[type] || ALERT_STYLES.warning;
+        els.alertBanner.className = `mx-auto mt-7 max-w-lg rounded-2xl border p-4 text-left shadow-editorial ${style.box}`;
+        els.alertIcon.innerHTML = style.icon;
+        els.alertTitle.textContent = title;
+        els.alertMessage.textContent = message;
+        els.alertBanner.classList.remove('hidden');
+      }
+
+      function hideAlert() {
+        els.alertBanner.classList.add('hidden');
+      }
+
+      // ---------------------------
+      // GitHub API Fetching
+      // ---------------------------
+
+      async function githubFetch(url) {
+        let response;
+        try {
+          response = await fetch(url, {
+            headers: {
+              Accept: 'application/vnd.github+json',
+            },
+          });
+        } catch (_) {
+          const err = new Error(
+            'Unable to reach GitHub. Please check your network connection and try again.'
+          );
+          err.kind = 'network';
+          throw err;
+        }
+
+        if (response.status === 404) {
+          const err = new Error(
+            'No GitHub profile matches that username. Please check the spelling and try again.'
+          );
+          err.kind = 'not_found';
+          throw err;
+        }
+
+        if (response.status === 403 || response.status === 429) {
+          const remaining = response.headers.get('X-RateLimit-Remaining');
+          const resetHeader = response.headers.get('X-RateLimit-Reset');
+          let bodyMsg = '';
+          try {
+            const errJson = await response.json();
+            bodyMsg = errJson.message || '';
+          } catch (_) {}
+
+          if (remaining === '0' || /rate limit/i.test(bodyMsg) || response.status === 429) {
+            const resetStr = formatResetTime(resetHeader);
+            const err = new Error(
+              `GitHub's unauthenticated API rate limit (60 requests/hour) has been reached. It resets at ${resetStr}.`
+            );
+            err.kind = 'rate_limit';
+            throw err;
+          }
+
+          const err = new Error(bodyMsg || 'Access to the GitHub API was restricted (HTTP 403).');
+          err.kind = 'forbidden';
+          throw err;
+        }
+
+        if (!response.ok) {
+          const err = new Error(`GitHub returned an unexpected response (HTTP ${response.status}).`);
+          err.kind = 'http';
+          throw err;
+        }
+
+        return response;
+      }
+
+      async function fetchUserAndRepos(username) {
+        els.loadingStatusText.textContent = `Loading profile for @${username}...`;
+        const profileRes = await githubFetch(
+          `https://api.github.com/users/${encodeURIComponent(username)}`
+        );
+        const profile = await profileRes.json();
+
+        const allRepos = [];
+        for (let page = 1; page <= MAX_REPO_PAGES; page += 1) {
+          els.loadingStatusText.textContent =
+            page === 1
+              ? `Loading repositories...`
+              : `Loading repositories (page ${page})...`;
+
+          const url = `https://api.github.com/users/${encodeURIComponent(
+            username
+          )}/repos?per_page=100&type=owner&sort=created&page=${page}`;
+          const repoRes = await githubFetch(url);
+          const batch = await repoRes.json();
+
+          if (!Array.isArray(batch) || batch.length === 0) break;
+          allRepos.push(...batch);
+          if (batch.length < 100) break;
+        }
+
+        return { profile, repos: allRepos };
+      }
+
+      // ---------------------------
+      // Data Helpers
+      // ---------------------------
+
+      function getFilteredRepos() {
+        return state.hideForks ? state.repos.filter((r) => !r.fork) : state.repos;
+      }
+
+      function computeYearStats(repos) {
+        const counts = new Map();
+        for (const repo of repos) {
+          const year = new Date(repo.created_at).getFullYear();
+          if (!Number.isNaN(year)) {
+            counts.set(year, (counts.get(year) || 0) + 1);
+          }
+        }
+        if (counts.size === 0) return [];
+        const years = Array.from(counts.keys());
+        const minY = Math.min(...years);
+        const maxY = Math.max(...years);
+        const list = [];
+        for (let y = minY; y <= maxY; y += 1) {
+          list.push({ year: y, count: counts.get(y) || 0 });
+        }
+        return list;
+      }
+
+      function getPrimaryLanguage(repos) {
+        const tally = new Map();
+        for (const r of repos) {
+          if (r.language) {
+            tally.set(r.language, (tally.get(r.language) || 0) + 1);
+          }
+        }
+        if (tally.size === 0) return null;
+        let top = null;
+        let max = -1;
+        for (const [lang, count] of tally.entries()) {
+          if (count > max) {
+            top = lang;
+            max = count;
+          }
+        }
+        return top;
+      }
+
+      function getActiveYearsSpan(repos) {
+        if (!repos.length) return '—';
+        let minY = Infinity;
+        let maxY = -Infinity;
+        for (const r of repos) {
+          const y = new Date(r.created_at).getFullYear();
+          if (!Number.isNaN(y)) {
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+        if (!Number.isFinite(minY)) return '—';
+        return minY === maxY ? String(minY) : `${minY} – ${maxY}`;
+      }
+
+      // ---------------------------
+      // Render Functions
+      // ---------------------------
+
+      function renderProfile() {
+        const p = state.profile;
+        if (!p) return;
+
+        const displayName = p.name || p.login;
+        const totalStars = state.repos.reduce((sum, r) => sum + (r.stargazers_count || 0), 0);
+        const primaryLang = getPrimaryLanguage(state.repos);
+        const yearsSpan = getActiveYearsSpan(state.repos);
+        const blogUrl = safeExternalUrl(p.blog);
+        const memberSince = formatDate(p.created_at, { month: 'short', year: 'numeric' });
+
+        // Update floating sticky bar metadata
+        els.stickyAvatar.src = p.avatar_url;
+        els.stickyAvatar.alt = `${displayName}'s avatar`;
+        els.stickyUsername.textContent = `@${p.login}`;
+
+        const metaItems = [];
+        if (p.company) {
+          metaItems.push(`
+            <span class="inline-flex items-center gap-1.5 text-xs text-mutedInk dark:text-[#A8A29E]">
+              <svg class="h-3.5 w-3.5 opacity-70 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+              </svg>
+              <span>${escapeHtml(p.company)}</span>
+            </span>
+          `);
+        }
+        if (p.location) {
+          metaItems.push(`
+            <span class="inline-flex items-center gap-1.5 text-xs text-mutedInk dark:text-[#A8A29E]">
+              <svg class="h-3.5 w-3.5 opacity-70 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+              <span>${escapeHtml(p.location)}</span>
+            </span>
+          `);
+        }
+        if (blogUrl) {
+          const label = blogUrl.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+          metaItems.push(`
+            <a href="${escapeHtml(blogUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-slateBlue hover:underline dark:text-[#89AEC2]">
+              <svg class="h-3.5 w-3.5 opacity-70 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+              </svg>
+              <span class="truncate max-w-[240px]">${escapeHtml(label)}</span>
+            </a>
+          `);
+        }
+        metaItems.push(`
+          <span class="inline-flex items-center gap-1.5 text-xs text-mutedInk dark:text-[#A8A29E]">
+            <svg class="h-3.5 w-3.5 opacity-70 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+            <span>Joined ${escapeHtml(memberSince)}</span>
+          </span>
+        `);
+
+        els.profileSpotlight.innerHTML = `
+          <div class="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+            <div class="flex flex-col sm:flex-row sm:items-start gap-6 min-w-0">
+              <img
+                src="${escapeHtml(p.avatar_url)}"
+                alt="${escapeHtml(displayName)}'s GitHub avatar"
+                class="h-20 w-20 sm:h-24 sm:w-24 shrink-0 rounded-2xl border border-stoneBorder bg-[#F4F1EC] object-cover dark:border-charcoalBorder dark:bg-charcoal"
+              />
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <h2 class="font-serif text-3xl sm:text-4xl font-light tracking-tight text-ink dark:text-parchment">${escapeHtml(displayName)}</h2>
+                  <a
+                    href="${escapeHtml(p.html_url)}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="font-mono text-[13px] text-sage hover:underline dark:text-[#7FB2A2]"
+                  >@${escapeHtml(p.login)}</a>
+                </div>
+                ${
+                  p.bio
+                    ? `<p class="mt-2.5 max-w-2xl text-sm leading-relaxed text-mutedInk dark:text-[#C5BFB6]">${escapeHtml(p.bio)}</p>`
+                    : ''
+                }
+                <div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+                  ${metaItems.join('')}
+                </div>
+              </div>
+            </div>
+
+            <button
+              id="profile-print-btn"
+              type="button"
+              class="no-print inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-full border border-stoneBorder bg-[#FAF8F5] px-4 py-2 text-xs font-medium text-ink transition hover:border-sage/50 hover:bg-white dark:border-charcoalBorder dark:bg-charcoal dark:text-parchment dark:hover:border-[#6FA090]/50"
+            >
+              <svg class="h-3.5 w-3.5 text-mutedInk dark:text-[#A8A29E]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+              </svg>
+              <span>Print / PDF</span>
+            </button>
+          </div>
+
+          <!-- 4 Understated Stat Blocks -->
+          <div class="mt-8 grid grid-cols-2 lg:grid-cols-4 gap-4 border-t border-stoneBorder/80 pt-6 dark:border-charcoalBorder">
+            <div class="rounded-xl border border-stoneBorder/70 bg-[#FAF8F5]/80 px-4 py-3.5 dark:border-charcoalBorder dark:bg-charcoal/70">
+              <p class="font-mono text-[11px] uppercase tracking-[0.1em] text-mutedInk dark:text-[#A8A29E]">Total Public Repos</p>
+              <p
+                class="stat-count-up mt-1.5 font-serif text-2xl sm:text-3xl font-normal tabular-nums text-ink dark:text-parchment"
+                data-count-target="${state.repos.length}"
+              >${formatNumber(state.repos.length)}</p>
+            </div>
+            <div class="rounded-xl border border-stoneBorder/70 bg-[#FAF8F5]/80 px-4 py-3.5 dark:border-charcoalBorder dark:bg-charcoal/70">
+              <p class="font-mono text-[11px] uppercase tracking-[0.1em] text-mutedInk dark:text-[#A8A29E]">Total Stars Earned</p>
+              <p
+                class="stat-count-up mt-1.5 font-serif text-2xl sm:text-3xl font-normal tabular-nums text-ink dark:text-parchment"
+                data-count-target="${totalStars}"
+              >${formatNumber(totalStars)}</p>
+            </div>
+            <div class="rounded-xl border border-stoneBorder/70 bg-[#FAF8F5]/80 px-4 py-3.5 dark:border-charcoalBorder dark:bg-charcoal/70">
+              <p class="font-mono text-[11px] uppercase tracking-[0.1em] text-mutedInk dark:text-[#A8A29E]">Active Years Span</p>
+              <p class="mt-1.5 font-serif text-2xl sm:text-3xl font-normal tabular-nums text-ink dark:text-parchment">${escapeHtml(yearsSpan)}</p>
+            </div>
+            <div class="rounded-xl border border-stoneBorder/70 bg-[#FAF8F5]/80 px-4 py-3.5 dark:border-charcoalBorder dark:bg-charcoal/70">
+              <p class="font-mono text-[11px] uppercase tracking-[0.1em] text-mutedInk dark:text-[#A8A29E]">Primary Language</p>
+              <div class="mt-2 flex items-center gap-2">
+                ${
+                  primaryLang
+                    ? `<span class="lang-dot h-2.5 w-2.5 rounded-full shrink-0" style="background-color: ${escapeHtml(getLanguageColor(primaryLang))}"></span>
+                       <span class="truncate font-serif text-xl sm:text-2xl font-normal text-ink dark:text-parchment">${escapeHtml(primaryLang)}</span>`
+                    : `<span class="font-serif text-xl text-mutedInk/70 dark:text-[#A8A29E]/60">None</span>`
+                }
+              </div>
+            </div>
+          </div>
+        `;
+
+        const profilePrintBtn = document.getElementById('profile-print-btn');
+        if (profilePrintBtn) {
+          profilePrintBtn.addEventListener('click', triggerPrint);
+        }
+      }
+
+      function renderYearlyChart() {
+        const filtered = getFilteredRepos();
+        const yearStats = computeYearStats(filtered);
+
+        if (
+          state.selectedYear !== null &&
+          !yearStats.some((item) => item.year === state.selectedYear && item.count > 0)
+        ) {
+          state.selectedYear = null;
+        }
+
+        els.allYearsBtn.disabled = state.selectedYear === null;
+        if (state.selectedYear !== null) {
+          els.allYearsBtn.className =
+            'no-print inline-flex items-center self-start sm:self-auto gap-1.5 rounded-full border border-sage/40 bg-sage/10 px-3.5 py-1.5 text-xs font-medium text-sage transition hover:bg-sage/15 dark:border-[#6FA090]/50 dark:bg-[#6FA090]/15 dark:text-[#8CC2B0]';
+        } else {
+          els.allYearsBtn.className =
+            'no-print inline-flex items-center self-start sm:self-auto gap-1.5 rounded-full border border-stoneBorder bg-[#FAF8F5] px-3.5 py-1.5 text-xs font-medium text-mutedInk transition hover:border-sage/50 hover:text-ink disabled:cursor-default disabled:opacity-45 dark:border-charcoalBorder dark:bg-charcoal dark:text-[#A8A29E] dark:hover:text-parchment';
+        }
+
+        if (yearStats.length === 0) {
+          els.chartSubtitle.textContent = 'No repositories under the current fork filter.';
+          els.yearlyChartContainer.innerHTML = `
+            <div class="py-8 text-center text-xs text-mutedInk dark:text-[#A8A29E]">
+              Show forked repositories to view the yearly creation chart.
+            </div>
+          `;
+          return;
+        }
+
+        const totalShown = filtered.length;
+        els.chartSubtitle.textContent = `${formatNumber(totalShown)} ${
+          totalShown === 1 ? 'repository' : 'repositories'
+        } across ${yearStats.length} ${yearStats.length === 1 ? 'year' : 'years'} · Click any bar to focus`;
+
+        const maxCount = Math.max(...yearStats.map((d) => d.count), 1);
+
+        const barsHtml = yearStats
+          .map((item) => {
+            const isSelected = state.selectedYear === item.year;
+            const hasRepos = item.count > 0;
+            const pct = hasRepos ? Math.max(8, Math.round((item.count / maxCount) * 100)) : 2;
+
+            let barTone = 'bg-[#EAE6DF] dark:bg-[#292723]';
+            if (isSelected) {
+              barTone = 'bg-sage dark:bg-[#6FA090]';
+            } else if (hasRepos) {
+              barTone =
+                'bg-[#B8C4BE] group-hover:bg-sage dark:bg-[#495851] dark:group-hover:bg-[#6FA090]';
+            }
+
+            const countTone = isSelected
+              ? 'font-medium text-sage dark:text-[#8CC2B0]'
+              : hasRepos
+              ? 'text-mutedInk dark:text-[#A8A29E]'
+              : 'text-mutedInk/40 dark:text-[#A8A29E]/35';
+
+            const yearTone = isSelected
+              ? 'font-medium text-sage bg-sage/10 dark:text-[#8CC2B0] dark:bg-[#6FA090]/15'
+              : hasRepos
+              ? 'text-mutedInk group-hover:text-ink dark:text-[#A8A29E] dark:group-hover:text-parchment'
+              : 'text-mutedInk/45 dark:text-[#A8A29E]/35';
+
+            return `
+              <button
+                type="button"
+                data-year="${item.year}"
+                ${hasRepos ? '' : 'disabled'}
+                aria-pressed="${isSelected ? 'true' : 'false'}"
+                aria-label="${item.year}: ${item.count} ${item.count === 1 ? 'repository' : 'repositories'}"
+                class="chart-bar-btn group flex flex-1 min-w-[32px] flex-col items-center focus:outline-none ${
+                  hasRepos ? 'cursor-pointer' : 'cursor-default'
+                }"
+              >
+                <span class="mb-2 font-mono text-[11px] tabular-nums ${countTone}">${item.count}</span>
+                <div class="flex h-32 w-full items-end justify-center px-0.5 sm:px-1">
+                  <div
+                    class="chart-bar-fill origin-bottom w-full max-w-[32px] rounded-t-md transition-colors duration-200 ${barTone}"
+                    style="height: ${pct}%"
+                  ></div>
+                </div>
+                <span class="mt-2.5 rounded-full px-1.5 py-0.5 font-mono text-[11px] ${yearTone}">${item.year}</span>
+              </button>
+            `;
+          })
+          .join('');
+
+        els.yearlyChartContainer.innerHTML = `
+          <div class="chart-bars-row flex items-end gap-1 sm:gap-1.5 min-w-max sm:min-w-0">
+            ${barsHtml}
+          </div>
+        `;
+
+        const barButtons = els.yearlyChartContainer.querySelectorAll('button[data-year]:not([disabled])');
+        barButtons.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const clickedYear = Number(btn.getAttribute('data-year'));
+            state.selectedYear = state.selectedYear === clickedYear ? null : clickedYear;
+            renderFilteredTimelineView();
+          });
+        });
+      }
+
+      function renderControls() {
+        const forkCount = state.repos.filter((r) => r.fork).length;
+        els.hideForksCheckbox.checked = state.hideForks;
+        els.forkCountHint.textContent = `(${forkCount})`;
+
+        els.stickySortLabel.textContent = state.sortOrder === 'newest' ? 'Newest' : 'Oldest';
+        els.stickyForksBtn.setAttribute('aria-pressed', state.hideForks ? 'true' : 'false');
+        els.stickyForksLabel.textContent = state.hideForks ? 'Showing Originals' : 'Hide Forks';
+        if (state.hideForks) {
+          els.stickyForksBtn.className =
+            'inline-flex items-center gap-1 rounded-full border border-sage/40 bg-sage/10 px-2.5 py-1 text-[11px] font-medium text-sage transition dark:border-[#6FA090]/50 dark:bg-[#6FA090]/15 dark:text-[#8CC2B0]';
+        } else {
+          els.stickyForksBtn.className =
+            'inline-flex items-center gap-1 rounded-full border border-stoneBorder bg-white/80 px-2.5 py-1 text-[11px] font-medium text-mutedInk transition hover:text-ink dark:border-charcoalBorder dark:bg-charcoalCard dark:text-[#A8A29E] dark:hover:text-parchment';
+        }
+
+        const isNewest = state.sortOrder === 'newest';
+        els.sortNewestBtn.className = `rounded-full px-3 py-1 text-xs font-medium transition focus:outline-none ${
+          isNewest
+            ? 'bg-white text-ink shadow-sm dark:bg-charcoalCard dark:text-parchment'
+            : 'text-mutedInk hover:text-ink dark:text-[#A8A29E] dark:hover:text-parchment'
+        }`;
+        els.sortOldestBtn.className = `rounded-full px-3 py-1 text-xs font-medium transition focus:outline-none ${
+          !isNewest
+            ? 'bg-white text-ink shadow-sm dark:bg-charcoalCard dark:text-parchment'
+            : 'text-mutedInk hover:text-ink dark:text-[#A8A29E] dark:hover:text-parchment'
+        }`;
+
+        if (state.selectedYear !== null) {
+          els.activeYearPill.classList.remove('hidden');
+          els.activeYearPillText.textContent = `Year: ${state.selectedYear}`;
+        } else {
+          els.activeYearPill.classList.add('hidden');
+        }
+      }
+
+      function renderTimeline() {
+        let filtered = getFilteredRepos();
+        if (state.selectedYear !== null) {
+          filtered = filtered.filter(
+            (r) => new Date(r.created_at).getFullYear() === state.selectedYear
+          );
+        }
+
+        const totalFiltered = filtered.length;
+        els.visibleCountLabel.textContent = `${formatNumber(totalFiltered)} ${
+          totalFiltered === 1 ? 'repository' : 'repositories'
+        } shown`;
+
+        if (totalFiltered === 0) {
+          els.timelineRailWrap.classList.add('hidden');
+          els.yearIndexNav.classList.add('xl:hidden');
+          els.filteredEmptyState.classList.remove('hidden');
+          els.timelineChapters.innerHTML = '';
+          els.yearIndexList.innerHTML = '';
+          els.stickyActiveYear.textContent = '';
+          return;
+        }
+
+        els.filteredEmptyState.classList.add('hidden');
+        els.timelineRailWrap.classList.remove('hidden');
+        els.yearIndexNav.classList.remove('xl:hidden');
+
+        const sorted = [...filtered].sort((a, b) => {
+          const diff = new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+          return state.sortOrder === 'newest' ? -diff : diff;
+        });
+
+        const grouped = new Map();
+        for (const repo of sorted) {
+          const year = new Date(repo.created_at).getFullYear();
+          if (!grouped.has(year)) grouped.set(year, []);
+          grouped.get(year).push(repo);
+        }
+
+        const yearsOrder = Array.from(grouped.keys());
+        state.activeChapterYear = yearsOrder[0] || null;
+        els.stickyActiveYear.textContent = state.activeChapterYear ? String(state.activeChapterYear) : '';
+
+        // Render Right-Side Year Index
+        els.yearIndexList.innerHTML = yearsOrder
+          .map((y, idx) => {
+            const isFirst = idx === 0;
+            return `
+              <li>
+                <button
+                  type="button"
+                  data-index-year="${y}"
+                  class="year-index-btn block w-full text-left font-mono text-xs transition-all duration-200 ${
+                    isFirst
+                      ? 'font-medium text-ink opacity-100 dark:text-parchment'
+                      : 'text-mutedInk opacity-55 hover:opacity-100 dark:text-[#A8A29E]'
+                  }"
+                >${y}</button>
+              </li>
+            `;
+          })
+          .join('');
+
+        els.yearIndexList.querySelectorAll('.year-index-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const targetYear = btn.getAttribute('data-index-year');
+            if (targetYear) {
+              smoothScrollToTarget(`#year-${targetYear}`, -84);
+            }
+          });
+        });
+
+        // Render Year Chapters
+        els.timelineChapters.innerHTML = Array.from(grouped.entries())
+          .map(([year, repos]) => {
+            const cardsHtml = repos
+              .map((repo) => {
+                const langName = repo.language || 'Unspecified';
+                const langColor = getLanguageColor(repo.language);
+                const createdLabel = formatDate(repo.created_at, {
+                  month: 'short',
+                  day: '2-digit',
+                  year: 'numeric',
+                });
+
+                const descriptionHtml = repo.description
+                  ? `<p class="mt-2.5 text-sm leading-[1.6] text-mutedInk dark:text-[#C5BFB6]">${escapeHtml(repo.description)}</p>`
+                  : `<p class="mt-2.5 text-sm italic leading-[1.6] text-mutedInk/65 dark:text-[#A8A29E]/60">No description provided.</p>`;
+
+                const topics = Array.isArray(repo.topics) ? repo.topics.slice(0, 4) : [];
+                const topicsHtml =
+                  topics.length > 0
+                    ? `<div class="mt-3.5 flex flex-wrap gap-1.5">
+                        ${topics
+                          .map(
+                            (t) =>
+                              `<span class="rounded-full border border-stoneBorder bg-[#FAF8F5] px-2.5 py-0.5 font-mono text-[11px] text-mutedInk dark:border-charcoalBorder dark:bg-charcoal dark:text-[#A8A29E]">${escapeHtml(t)}</span>`
+                          )
+                          .join('')}
+                      </div>`
+                    : '';
+
+                const forkLabel = repo.fork
+                  ? `<span class="rounded-full border border-stoneBorder bg-[#FAF8F5] px-2 py-0.5 font-mono text-[11px] text-mutedInk dark:border-charcoalBorder dark:bg-charcoal dark:text-[#A8A29E]">Fork</span>`
+                  : '';
+
+                return `
+                  <article class="repo-card relative pl-12 lg:pl-14">
+                    <!-- Spine Node Dot -->
+                    <span
+                      class="timeline-node absolute left-[15px] lg:left-[-5px] top-6 h-[11px] w-[11px] rounded-full border-[1.5px] border-[#D6D3CD] bg-paper transition-colors duration-300 dark:border-[#44403A] dark:bg-charcoal"
+                      data-lang-color="${escapeHtml(langColor)}"
+                      aria-hidden="true"
+                    ></span>
+
+                    <div class="repo-card-surface rounded-2xl border border-stoneBorder bg-white p-5 sm:p-6 shadow-editorial hover:border-[#CFCAC0] hover:shadow-editorialHover dark:border-charcoalBorder dark:bg-charcoalCard dark:shadow-editorialDark dark:hover:border-[#4A463E]">
+                      <!-- Card Header -->
+                      <div class="flex items-center justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                          <time
+                            datetime="${escapeHtml(repo.created_at)}"
+                            class="font-mono text-[12px] text-mutedInk dark:text-[#A8A29E]"
+                          >${escapeHtml(createdLabel)}</time>
+                          ${forkLabel}
+                        </div>
+                        <a
+                          href="${escapeHtml(repo.html_url)}"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label="Open ${escapeHtml(repo.name)} on GitHub"
+                          class="no-print external-arrow text-mutedInk/70 hover:text-ink dark:text-[#A8A29E] dark:hover:text-parchment"
+                        >
+                          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M9 7h8v8" />
+                          </svg>
+                        </a>
+                      </div>
+
+                      <!-- Title -->
+                      <h4 class="mt-2">
+                        <a
+                          href="${escapeHtml(repo.html_url)}"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="text-base sm:text-lg font-medium tracking-tight text-ink hover:text-sage transition-colors break-words dark:text-parchment dark:hover:text-[#7FB2A2]"
+                        >${escapeHtml(repo.name)}</a>
+                      </h4>
+
+                      ${descriptionHtml}
+                      ${topicsHtml}
+
+                      <!-- Footer Metadata -->
+                      <div class="mt-4 pt-3.5 border-t border-stoneBorder/60 dark:border-charcoalBorder/80 flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[12px] text-mutedInk dark:text-[#A8A29E]">
+                        <span class="inline-flex items-center gap-2">
+                          <span
+                            class="lang-dot h-2.5 w-2.5 rounded-full shrink-0"
+                            style="background-color: ${escapeHtml(langColor)}"
+                            aria-hidden="true"
+                          ></span>
+                          <span class="${repo.language ? 'text-ink/85 dark:text-parchment/85' : 'opacity-70'}">${escapeHtml(langName)}</span>
+                        </span>
+
+                        <span class="inline-flex items-center gap-1.5 tabular-nums" title="Stars">
+                          <svg class="h-3.5 w-3.5 opacity-75" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
+                          </svg>
+                          <span>${formatNumber(repo.stargazers_count)}</span>
+                        </span>
+
+                        <span class="inline-flex items-center gap-1.5 tabular-nums" title="Forks">
+                          <svg class="h-3.5 w-3.5 opacity-75" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                            <path fill-rule="evenodd" d="M5 3.25a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm0 2.122a2.25 2.25 0 10-1.5 0v.878A2.25 2.25 0 005.75 8.5h1.5v2.128a2.251 2.251 0 101.5 0V8.5h1.5a2.25 2.25 0 002.25-2.25v-.878a2.25 2.25 0 10-1.5 0v.878a.75.75 0 01-.75.75h-4.5A.75.75 0 015 6.25v-.878zm3.75 7.378a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm3-8.75a.75.75 0 100-1.5.75.75 0 000 1.5z" />
+                          </svg>
+                          <span>${formatNumber(repo.forks_count)}</span>
+                        </span>
+                      </div>
+                    </div>
+                  </article>
+                `;
+              })
+              .join('');
+
+            return `
+              <section id="year-${year}" data-chapter-year="${year}" class="year-chapter relative flex flex-col lg:flex-row lg:items-start gap-5 lg:gap-0">
+                <!-- Left Column: Sticky/Parallax Serif Year Marker -->
+                <div class="year-chapter-header pl-12 lg:pl-0 lg:w-[252px] lg:pr-10 lg:text-right shrink-0 lg:sticky lg:top-24">
+                  <div class="year-parallax-inner">
+                    <h3 class="year-display-serif text-ink/25 dark:text-parchment/25 select-none">${year}</h3>
+                    <p class="mt-1 font-mono text-[12px] text-mutedInk dark:text-[#A8A29E]">
+                      ${year} — ${repos.length} ${repos.length === 1 ? 'repository' : 'repositories'}
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Right Column: Fluid Repository Cards Stream -->
+                <div class="flex-1 min-w-0 space-y-5">
+                  ${cardsHtml}
+                </div>
+              </section>
+            `;
+          })
+          .join('');
+      }
+
+      // ---------------------------
+      // Scroll Choreography Binding
+      // ---------------------------
+
+      function setActiveChapterYear(year) {
+        if (state.activeChapterYear === year) return;
+        state.activeChapterYear = year;
+
+        if (els.stickyActiveYear) {
+          els.stickyActiveYear.style.opacity = '0';
+          setTimeout(() => {
+            els.stickyActiveYear.textContent = String(year);
+            els.stickyActiveYear.style.opacity = '1';
+          }, 110);
+        }
+
+        els.yearIndexList.querySelectorAll('.year-index-btn').forEach((btn) => {
+          const isMatch = Number(btn.getAttribute('data-index-year')) === Number(year);
+          btn.className = `year-index-btn block w-full text-left font-mono text-xs transition-all duration-200 ${
+            isMatch
+              ? 'font-medium text-ink opacity-100 dark:text-parchment'
+              : 'text-mutedInk opacity-55 hover:opacity-100 dark:text-[#A8A29E]'
+          }`;
+        });
+      }
+
+      function bindScrollChoreography(animateStats) {
+        cleanupAnimations();
+
+        const reduced = isReducedMotion();
+        const hasGsap = typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined';
+
+        // If reduced motion or GSAP unavailable, leave everything crisp & immediately visible
+        if (reduced || !hasGsap) {
+          if (els.timelineSpineProgress) {
+            els.timelineSpineProgress.style.transform = 'scaleY(1)';
+          }
+          document.querySelectorAll('.timeline-node').forEach((node) => {
+            const color = node.getAttribute('data-lang-color') || DEFAULT_LANGUAGE_COLOR;
+            node.style.backgroundColor = color;
+            node.style.borderColor = color;
+          });
+          return;
+        }
+
+        initSmoothScroll();
+
+        gsapMatchMedia = gsap.matchMedia();
+        gsapMatchMedia.add('(prefers-reduced-motion: no-preference)', () => {
+          // 1. Overall top reading progress hairline
+          gsap.to(els.readingProgressBar, {
+            scaleX: 1,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: document.documentElement,
+              start: 'top top',
+              end: 'bottom bottom',
+              scrub: 0.25,
+            },
+          });
+
+          // 2. Floating sticky header reveal after Profile Spotlight
+          const showFloatingHeader = (immediate) => {
+            els.floatingHeader.style.pointerEvents = 'auto';
+            if (immediate) {
+              gsap.set(els.floatingHeader, { opacity: 1, y: 0 });
+            } else {
+              gsap.to(els.floatingHeader, {
+                opacity: 1,
+                y: 0,
+                duration: 0.32,
+                ease: 'power2.out',
+              });
+            }
+          };
+
+          const hideFloatingHeader = (immediate) => {
+            els.floatingHeader.style.pointerEvents = 'none';
+            if (immediate) {
+              gsap.set(els.floatingHeader, { opacity: 0, y: -8 });
+            } else {
+              gsap.to(els.floatingHeader, {
+                opacity: 0,
+                y: -8,
+                duration: 0.24,
+                ease: 'power2.out',
+              });
+            }
+          };
+
+          if (els.profileSpotlight) {
+            const headerTrigger = ScrollTrigger.create({
+              trigger: els.profileSpotlight,
+              start: 'bottom top+=64',
+              onEnter: () => showFloatingHeader(false),
+              onLeaveBack: () => hideFloatingHeader(false),
+            });
+            if (headerTrigger.progress > 0) {
+              showFloatingHeader(true);
+            } else {
+              hideFloatingHeader(true);
+            }
+          }
+
+          // 3. Stat numbers count-up when Profile Spotlight enters
+          if (animateStats) {
+            document.querySelectorAll('.stat-count-up').forEach((el) => {
+              const target = Number(el.getAttribute('data-count-target') || 0);
+              const counter = { val: 0 };
+              el.textContent = '0';
+              gsap.to(counter, {
+                val: target,
+                duration: 0.9,
+                ease: 'power2.out',
+                scrollTrigger: {
+                  trigger: els.profileSpotlight,
+                  start: 'top 86%',
+                  once: true,
+                },
+                onUpdate: () => {
+                  el.textContent = formatNumber(Math.round(counter.val));
+                },
+                onComplete: () => {
+                  el.textContent = formatNumber(target);
+                },
+              });
+            });
+          }
+
+          // 4. Yearly bar chart staggered upward growth (on initial profile load)
+          const barFills = els.yearlyChartContainer.querySelectorAll('.chart-bar-fill');
+          if (barFills.length > 0 && animateStats) {
+            gsap.fromTo(
+              barFills,
+              { scaleY: 0 },
+              {
+                scaleY: 1,
+                duration: 0.65,
+                stagger: 0.04,
+                ease: 'power2.out',
+                scrollTrigger: {
+                  trigger: els.yearlyChartCard,
+                  start: 'top 86%',
+                  once: true,
+                },
+              }
+            );
+          }
+
+          // 5. Ink-thread vertical spine drawing synced to scroll
+          if (!els.timelineRailWrap.classList.contains('hidden')) {
+            gsap.fromTo(
+              els.timelineSpineProgress,
+              { scaleY: 0 },
+              {
+                scaleY: 1,
+                ease: 'none',
+                scrollTrigger: {
+                  trigger: els.timelineRailWrap,
+                  start: 'top 65%',
+                  end: 'bottom 80%',
+                  scrub: 0.4,
+                },
+              }
+            );
+          }
+
+          // 6. Gentle card entrances + spine node color fill (once: true)
+          document.querySelectorAll('.repo-card').forEach((card) => {
+            const surface = card.querySelector('.repo-card-surface');
+            const node = card.querySelector('.timeline-node');
+            const langColor = (node && node.getAttribute('data-lang-color')) || DEFAULT_LANGUAGE_COLOR;
+
+            gsap.fromTo(
+              surface,
+              { y: 18, opacity: 0 },
+              {
+                y: 0,
+                opacity: 1,
+                duration: 0.6,
+                ease: 'power2.out',
+                clearProps: 'transform,opacity',
+                scrollTrigger: {
+                  trigger: card,
+                  start: 'top 88%',
+                  once: true,
+                  onEnter: () => {
+                    if (node) {
+                      node.style.backgroundColor = langColor;
+                      node.style.borderColor = langColor;
+                    }
+                  },
+                },
+              }
+            );
+          });
+
+          // 7. Year chapter active tracking + subtle serif parallax on desktop
+          const isDesktop = window.innerWidth >= 1024;
+          document.querySelectorAll('.year-chapter').forEach((chapter) => {
+            const year = Number(chapter.getAttribute('data-chapter-year'));
+            ScrollTrigger.create({
+              trigger: chapter,
+              start: 'top 45%',
+              end: 'bottom 45%',
+              onEnter: () => setActiveChapterYear(year),
+              onEnterBack: () => setActiveChapterYear(year),
+            });
+
+            if (isDesktop) {
+              const parallaxEl = chapter.querySelector('.year-parallax-inner');
+              if (parallaxEl) {
+                gsap.fromTo(
+                  parallaxEl,
+                  { yPercent: -6 },
+                  {
+                    yPercent: 6,
+                    ease: 'none',
+                    scrollTrigger: {
+                      trigger: chapter,
+                      start: 'top bottom',
+                      end: 'bottom top',
+                      scrub: true,
+                    },
+                  }
+                );
+              }
+            }
+          });
+        });
+
+        ScrollTrigger.refresh();
+        if (lenis) lenis.resize();
+      }
+
+      // ---------------------------
+      // Print & View Orchestration
+      // ---------------------------
+
+      function updatePrintMetadata() {
+        if (!state.profile) return;
+        const filters = [
+          state.sortOrder === 'newest' ? 'Newest First' : 'Oldest First',
+          state.hideForks ? 'Originals Only' : 'Including Forks',
+        ];
+        if (state.selectedYear !== null) filters.push(`Year: ${state.selectedYear}`);
+        els.printSubtitle.textContent = `@${state.profile.login} · ${filters.join(' · ')}`;
+        els.printGeneratedDate.textContent = `Generated ${new Date().toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        })}`;
+      }
+
+      function triggerPrint() {
+        updatePrintMetadata();
+        window.print();
+      }
+
+      function renderFilteredTimelineView() {
+        cleanupAnimations();
+        renderYearlyChart();
+        renderControls();
+        renderTimeline();
+        updatePrintMetadata();
+        bindScrollChoreography(false);
+      }
+
+      function renderFullResults() {
+        cleanupAnimations();
+        renderProfile();
+        els.resultsContainer.classList.remove('hidden');
+        els.heroScrollCue.classList.remove('hidden');
+
+        if (state.repos.length === 0) {
+          els.reposContentWrapper.classList.add('hidden');
+          els.zeroReposMessage.textContent = `@${state.profile.login} currently has 0 owned public repositories.`;
+          els.zeroReposBanner.classList.remove('hidden');
+          updatePrintMetadata();
+          bindScrollChoreography(true);
+          return;
+        }
+
+        els.zeroReposBanner.classList.add('hidden');
+        els.reposContentWrapper.classList.remove('hidden');
+        renderYearlyChart();
+        renderControls();
+        renderTimeline();
+        updatePrintMetadata();
+        bindScrollChoreography(true);
+      }
+
+      // ---------------------------
+      // Loading & Fetch Flow
+      // ---------------------------
+
+      function setLoading(loading) {
+        state.isLoading = loading;
+        els.generateBtn.disabled = loading;
+        els.generateBtnText.textContent = loading ? 'Loading' : 'Generate';
+        els.generateSpinner.classList.toggle('hidden', !loading);
+
+        if (loading) {
+          cleanupAnimations();
+          els.resultsContainer.classList.add('hidden');
+          els.heroScrollCue.classList.add('hidden');
+          els.floatingHeader.style.pointerEvents = 'none';
+          if (typeof gsap !== 'undefined') {
+            gsap.set(els.floatingHeader, { opacity: 0, y: -8 });
+            gsap.set(els.readingProgressBar, { scaleX: 0 });
+          }
+          els.loadingState.classList.remove('hidden');
+        } else {
+          els.loadingState.classList.add('hidden');
+        }
+      }
+
+      async function generateTimeline(rawUsername) {
+        const validation = validateGitHubUsername(rawUsername);
+        if (!validation.valid) {
+          showAlert('warning', validation.title, validation.message);
+          els.usernameInput.focus();
+          return;
+        }
+
+        const username = validation.username;
+        els.usernameInput.value = username;
+        updateClearButton();
+        hideAlert();
+
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.set('user', username);
+          window.history.replaceState({}, '', url.toString());
+        } catch (_) {}
+
+        state.username = username;
+        state.selectedYear = null;
+        setLoading(true);
+
+        try {
+          const { profile, repos } = await fetchUserAndRepos(username);
+          state.profile = profile;
+          state.repos = repos;
+          document.title = `${profile.name || profile.login} (@${profile.login}) — GitHub Timeline`;
+          setLoading(false);
+          renderFullResults();
+
+          // Smoothly glide down to Profile Spotlight once loaded
+          requestAnimationFrame(() => {
+            smoothScrollToTarget('#profile-spotlight', -28);
+          });
+        } catch (err) {
+          setLoading(false);
+          const alertType = err.kind === 'rate_limit' || err.kind === 'not_found' ? 'warning' : 'error';
+          const titleMap = {
+            not_found: 'User Not Found (404)',
+            rate_limit: 'API Rate Limit Exceeded (403)',
+            network: 'Connection Error',
+            forbidden: 'Request Restricted (403)',
+            http: 'GitHub API Error',
+          };
+          showAlert(
+            alertType,
+            titleMap[err.kind] || 'Unable to Load Profile',
+            err.message || 'An unexpected error occurred while communicating with GitHub.'
+          );
+
+          state.profile = null;
+          state.repos = [];
+          els.resultsContainer.classList.add('hidden');
+          els.heroScrollCue.classList.add('hidden');
+        }
+      }
+
+      // ---------------------------
+      // Event Bindings & Theme
+      // ---------------------------
+
+      function updateClearButton() {
+        els.clearInputBtn.classList.toggle('hidden', els.usernameInput.value.length === 0);
+      }
+
+      els.usernameInput.addEventListener('input', updateClearButton);
+
+      els.clearInputBtn.addEventListener('click', () => {
+        els.usernameInput.value = '';
+        updateClearButton();
+        els.usernameInput.focus();
+      });
+
+      els.searchForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!state.isLoading) {
+          generateTimeline(els.usernameInput.value);
+        }
+      });
+
+      els.scrollToProfileBtn.addEventListener('click', () => {
+        smoothScrollToTarget('#profile-spotlight', -28);
+      });
+
+      els.alertDismiss.addEventListener('click', hideAlert);
+
+      els.allYearsBtn.addEventListener('click', () => {
+        if (state.selectedYear !== null) {
+          state.selectedYear = null;
+          renderFilteredTimelineView();
+        }
+      });
+
+      els.clearYearPillBtn.addEventListener('click', () => {
+        state.selectedYear = null;
+        renderFilteredTimelineView();
+      });
+
+      els.hideForksCheckbox.addEventListener('change', () => {
+        state.hideForks = els.hideForksCheckbox.checked;
+        renderFilteredTimelineView();
+      });
+
+      els.stickyForksBtn.addEventListener('click', () => {
+        state.hideForks = !state.hideForks;
+        renderFilteredTimelineView();
+      });
+
+      function toggleSort(order) {
+        if (state.sortOrder !== order) {
+          state.sortOrder = order;
+          renderFilteredTimelineView();
+        }
+      }
+
+      els.sortNewestBtn.addEventListener('click', () => toggleSort('newest'));
+      els.sortOldestBtn.addEventListener('click', () => toggleSort('oldest'));
+      els.stickySortBtn.addEventListener('click', () => {
+        toggleSort(state.sortOrder === 'newest' ? 'oldest' : 'newest');
+      });
+
+      els.stickySearchBtn.addEventListener('click', () => {
+        smoothScrollToTarget(0);
+        setTimeout(() => els.usernameInput.focus(), 420);
+      });
+
+      els.stickyPrintBtn.addEventListener('click', triggerPrint);
+
+      els.resetFiltersBtn.addEventListener('click', () => {
+        state.hideForks = false;
+        state.selectedYear = null;
+        renderFilteredTimelineView();
+      });
+
+      // Warm Dark Mode Toggle
+      const THEME_STORAGE_KEY = 'github-timeline-theme';
+      let wasDarkBeforePrint = false;
+
+      function syncThemeButtons() {
+        const isDark = document.documentElement.classList.contains('dark');
+        els.themeToggleBtns.forEach((btn) => {
+          btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+          btn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+        });
+      }
+
+      function setTheme(dark, persist) {
+        document.documentElement.classList.toggle('dark', dark);
+        if (persist) {
+          try {
+            localStorage.setItem(THEME_STORAGE_KEY, dark ? 'dark' : 'light');
+          } catch (_) {}
+        }
+        syncThemeButtons();
+      }
+
+      els.themeToggleBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          setTheme(!document.documentElement.classList.contains('dark'), true);
+        });
+      });
+
+      if (window.matchMedia) {
+        // React to reduced-motion preference changes live
+        const onMotionPrefChange = () => {
+          if (isReducedMotion()) {
+            cleanupAnimations();
+            destroyLenis();
+          } else if (state.profile) {
+            bindScrollChoreography(false);
+          }
+        };
+        if (typeof reducedMotionQuery.addEventListener === 'function') {
+          reducedMotionQuery.addEventListener('change', onMotionPrefChange);
+        }
+      }
+
+      // Ensure print / PDF always outputs crisp light paper
+      window.addEventListener('beforeprint', () => {
+        wasDarkBeforePrint = document.documentElement.classList.contains('dark');
+        if (wasDarkBeforePrint) document.documentElement.classList.remove('dark');
+      });
+
+      window.addEventListener('afterprint', () => {
+        if (wasDarkBeforePrint) {
+          document.documentElement.classList.add('dark');
+          wasDarkBeforePrint = false;
+        }
+      });
+
+      // Boot once deferred scripts (GSAP, ScrollTrigger, Lenis) are ready
+      window.addEventListener('DOMContentLoaded', () => {
+        syncThemeButtons();
+        initSmoothScroll();
+        playHeroEntrance();
+
+        try {
+          const params = new URLSearchParams(window.location.search);
+          const initialUser = params.get('user');
+          if (initialUser && initialUser.trim()) {
+            els.usernameInput.value = initialUser.trim();
+            updateClearButton();
+            generateTimeline(initialUser);
+          }
+        } catch (_) {}
+      });
+    })();
+  </script>
+</body>
+</html>
